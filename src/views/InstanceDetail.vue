@@ -253,7 +253,7 @@ const live = computed(() => {
   return [
     { label: '上行', icon: 'tabler:arrow-up-right', value: formatBytesPerSecond(node.net_out ?? 0), detail: `累计 ${formatBytes(node.net_total_up ?? 0)}` },
     { label: '下行', icon: 'tabler:arrow-down-left', value: formatBytesPerSecond(node.net_in ?? 0), detail: `累计 ${formatBytes(node.net_total_down ?? 0)}` },
-    { label: '连接', icon: 'tabler:plug-connected', value: (node.connections ?? 0).toLocaleString(), detail: `TCP · UDP ${(node.connections_udp ?? 0).toLocaleString()}` },
+    { label: '连接', icon: 'tabler:plug-connected', value: `${(node.connections ?? 0).toLocaleString()} / ${(node.connections_udp ?? 0).toLocaleString()}`, detail: 'TCP / UDP' },
     { label: '运行', icon: 'tabler:clock-hour-4', value: formatUptime(node.uptime ?? 0), detail: `${node.process ?? 0} 个进程` },
   ]
 })

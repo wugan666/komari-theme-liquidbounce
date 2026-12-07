@@ -79,7 +79,7 @@ export function routeTextTone(route: ReturnRoute) {
 
 const failureMessages: Record<string, string> = {
   remote_control_disabled: '此节点已关闭远程控制，无法通过 Agent 发起检测。',
-  python_missing: '节点缺少 Python 3，安装后可重新检测。',
+  python_missing: '节点既没有 Python 3 也没有 traceroute，安装其一后可重新检测。',
   permission_denied: '节点进程没有原始 ICMP 权限，需要 root 或 CAP_NET_RAW。',
   network_unavailable: '节点无法发出探测包，请检查网络和 ICMP 策略。',
   destination_unreachable: '网络设备返回目标不可达，已保留此前收到的跳点。',

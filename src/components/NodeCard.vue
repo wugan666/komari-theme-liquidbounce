@@ -144,11 +144,16 @@ const network = computed(() => [
             </div>
           </div>
         </div>
-        <div v-if="appStore.showNodeConnections || appStore.showNodeUptime" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-          <span v-if="appStore.showNodeUptime" class="flex items-center gap-1" title="系统运行时间">
-            <Icon icon="tabler:clock-hour-4" width="12" />{{ formatUptime(props.node.uptime ?? 0) }}
+        <!-- 与上方上行/下行同一套两列网格，左右对称 -->
+        <div v-if="appStore.showNodeConnections || appStore.showNodeUptime" class="grid grid-cols-2 gap-x-5 text-[11px] text-muted-foreground">
+          <span v-if="appStore.showNodeUptime" class="flex min-w-0 items-center justify-between gap-1" title="系统运行时间">
+            <span class="flex items-center gap-1"><Icon icon="tabler:clock-hour-4" width="12" />运行</span>
+            <span class="truncate tabular-nums text-foreground/80">{{ formatUptime(props.node.uptime ?? 0) }}</span>
           </span>
-          <span v-if="appStore.showNodeConnections" title="当前连接数">TCP {{ (props.node.connections ?? 0).toLocaleString() }} · UDP {{ (props.node.connections_udp ?? 0).toLocaleString() }}</span>
+          <span v-if="appStore.showNodeConnections" class="flex min-w-0 items-center justify-between gap-1" title="当前连接数：TCP / UDP">
+            <span class="flex items-center gap-1"><Icon icon="tabler:plug-connected" width="12" />连接</span>
+            <span class="truncate tabular-nums text-foreground/80">{{ (props.node.connections ?? 0).toLocaleString() }} / {{ (props.node.connections_udp ?? 0).toLocaleString() }}</span>
+          </span>
         </div>
       </div>
       <div v-if="priceTags.length || customTags.length" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-foreground/[0.07] pt-3 text-[11px] text-muted-foreground">

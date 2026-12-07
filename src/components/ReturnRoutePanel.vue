@@ -176,7 +176,7 @@ onScopeDispose(() => {
               </p>
               <div class="flex items-center gap-1 text-[11px] text-primary">
                 <Icon icon="lucide:list-tree" width="13" />查看逐跳路径
-                <span class="ml-auto tabular-nums">{{ route.hops?.filter(hop => hop.ip).length ?? 0 }} 个响应</span>
+                <span class="ml-auto tabular-nums">{{ route.hops?.filter(hop => hop.ip || hop.masked).length ?? 0 }} 个响应</span>
               </div>
             </summary>
             <div class="border-t border-foreground/[0.07] p-4 pt-3">
@@ -205,7 +205,7 @@ onScopeDispose(() => {
                         {{ hop.ttl }}
                       </td>
                       <td class="py-2">
-                        <span class="break-all">{{ hop.ip || '*' }}</span><span v-if="hop.asn" class="mt-0.5 block text-primary">{{ hop.asn }}</span>
+                        <span class="break-all" :class="hop.masked ? 'text-muted-foreground' : ''">{{ hop.masked ? '已隐藏' : hop.ip || '*' }}</span><span v-if="hop.asn" class="mt-0.5 block text-primary">{{ hop.asn }}</span>
                       </td>
                       <td class="whitespace-nowrap py-2 pl-2 text-right align-top">
                         {{ hop.rtt_ms == null ? '—' : `${hop.rtt_ms.toFixed(1)} ms` }}
@@ -218,7 +218,7 @@ onScopeDispose(() => {
           </details>
         </div>
         <p class="text-[11px] leading-5 text-muted-foreground">
-          判定基于实测跳点及已知骨干 IP 段，不代表当前网络质量。* 表示该跳未回应，不等于业务丢包；不同城市可能经过不同线路。每个城市保留最近 {{ detail.history_limit }} 次有效采集。
+          判定基于实测跳点及已知骨干 IP 段，不代表当前网络质量。* 表示该跳未回应，不等于业务丢包；未登录时只显示运营商骨干跳点的地址；不同城市可能经过不同线路。每个城市保留最近 {{ detail.history_limit }} 次有效采集。
         </p>
       </div>
       <div v-else-if="!loading && !error" class="py-8 text-center">

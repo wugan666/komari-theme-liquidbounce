@@ -15,6 +15,8 @@ export interface ReturnHop {
   ip?: string
   rtt_ms?: number
   asn?: string
+  // 访客看不到节点自身网关等非骨干跳点的地址
+  masked?: boolean
 }
 export interface ReturnRoute {
   carrier: RouteCarrier

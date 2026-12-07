@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { DataTooltip } from '@/components/ui/data-tooltip'
 import { useAppStore } from '@/stores/app'
 import { getSharedApi } from '@/utils/api'
+import { contentUrl } from '@/utils/contentUrl'
 
 const appStore = useAppStore()
 const api = getSharedApi()
@@ -67,7 +68,7 @@ const showFiling = computed(() => showIcp.value || showPolice.value)
 
     <div v-if="showFiling" class="flex flex-wrap gap-2 items-center justify-center sm:flex-shrink-0">
       <a
-        v-if="showIcp" :href="appStore.icpUrl" target="_blank" rel="noopener noreferrer"
+        v-if="showIcp" :href="contentUrl(appStore.icpUrl)" target="_blank" rel="noopener noreferrer"
         class="transition-opacity hover:opacity-70"
       >
         <span class="text-xs text-muted-foreground">{{ appStore.icpNumber || '' }}</span>
@@ -75,7 +76,7 @@ const showFiling = computed(() => showIcp.value || showPolice.value)
       <span v-if="showIcp && showPolice" class="opacity-50 text-xs text-muted-foreground">·</span>
       <template v-if="showPolice">
         <a
-          v-if="appStore.policeUrl" :href="appStore.policeUrl" target="_blank" rel="noopener noreferrer"
+          v-if="appStore.policeUrl" :href="contentUrl(appStore.policeUrl)" target="_blank" rel="noopener noreferrer"
           class="transition-opacity hover:opacity-70"
         >
           <span class="text-xs text-muted-foreground">{{ appStore.policeNumber || '' }}</span>

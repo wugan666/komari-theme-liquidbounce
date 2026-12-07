@@ -78,6 +78,15 @@ export function routeTone(route: ReturnRoute) {
   return 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20'
 }
 
+// 卡片内的纯文字色调：精品绿色、混合琥珀色、普通线路用正文色
+export function routeTextTone(route: ReturnRoute) {
+  if (route.classification.confidence === 'mixed')
+    return 'text-amber-600 dark:text-amber-400'
+  if (route.classification.grade === '精品')
+    return 'text-emerald-600 dark:text-emerald-400'
+  return 'text-foreground/85'
+}
+
 const failureMessages: Record<string, string> = {
   remote_control_disabled: '此节点已关闭远程控制，无法通过 Agent 发起检测。',
   python_missing: '节点缺少 Python 3，安装后可重新检测。',

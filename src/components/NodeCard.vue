@@ -8,6 +8,7 @@ import { CardX } from '@/components/ui/card-x'
 import { ProgressThin } from '@/components/ui/progress-thin'
 import { useAppStore } from '@/stores/app'
 import { useNodesStore } from '@/stores/nodes'
+import { useReturnRoutesStore } from '@/stores/returnRoutes'
 import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatRelativeTime, formatUptimeWithFormat, getStatus } from '@/utils/helper'
 import { nodeTrafficUsed } from '@/utils/nodeHealth'
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
@@ -20,6 +21,8 @@ const emit = defineEmits<{ click: [] }>()
 
 const appStore = useAppStore()
 const nodesStore = useNodesStore()
+const routesStore = useReturnRoutesStore()
+const hasRoute = computed(() => appStore.showReturnRoute && Boolean(routesStore.summaries[props.node.uuid]))
 
 const formatBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals)
 const formatBytesPerSecond = (bytes: number) => formatBytesPerSecondWithConfig(bytes, appStore.byteDecimals)
@@ -79,7 +82,7 @@ const network = computed(() => [
     :class="props.node.online || !appStore.compactOfflineNodes ? 'h-full' : ''"
     class="node-card w-full cursor-pointer rounded-2xl border border-white/70 dark:border-white/10 glass-surface transition-[border-color,box-shadow,transform] duration-200 hover:border-primary/30 hover:-translate-y-0.5 motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-primary"
     :header-class="isCompact ? '!px-3 !pt-3 !pb-2' : '!px-4 !pt-4 !pb-3'"
-    :content-class="isCompact ? '!p-3 !pt-0' : '!p-4 !pt-0'"
+    :content-class="['flex flex-1 flex-col', isCompact ? '!p-3 !pt-0' : '!p-4 !pt-0']"
     @keydown="openWithKeyboard" @click="emit('click')"
   >
     <template #header>
@@ -98,7 +101,7 @@ const network = computed(() => [
         <Icon :icon="isPinned ? 'tabler:star-filled' : 'tabler:star'" width="15" height="15" />
       </button>
     </template>
-    <div class="flex flex-col" :class="isCompact ? 'gap-3' : 'gap-4'">
+    <div class="flex flex-1 flex-col" :class="isCompact ? 'gap-3' : 'gap-4'">
       <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span class="flex min-w-0 items-center gap-1.5 truncate">
           <img :src="getOSImage(props.node.os)" :alt="getOSName(props.node.os)" class="size-3.5">
@@ -126,29 +129,32 @@ const network = computed(() => [
         <span class="text-xs text-muted-foreground">点击查看配置与历史数据</span>
       </div>
       <template v-if="props.node.online || !appStore.compactOfflineNodes">
-        <CarrierLatency v-if="appStore.showCarrierLatency" :uuid="props.node.uuid" :online="props.node.online" />
-        <ReturnRouteBadges v-if="appStore.showReturnRoute" :uuid="props.node.uuid" />
+        <!-- 三网延迟与回程合成一个面板，回程线路与上方的电信/联通/移动同列对齐 -->
+        <div v-if="appStore.showCarrierLatency || hasRoute" class="overflow-hidden rounded-xl border border-foreground/[0.07] bg-background/40">
+          <CarrierLatency v-if="appStore.showCarrierLatency" :uuid="props.node.uuid" :online="props.node.online" />
+          <ReturnRouteBadges v-if="hasRoute" :uuid="props.node.uuid" :embedded="appStore.showCarrierLatency" />
+        </div>
       </template>
-      <div v-if="props.node.online" class="grid grid-cols-2 gap-3 border-t border-border pt-3">
-        <div v-for="direction in network" :key="direction.label" class="min-w-0">
-          <div class="mb-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-            <Icon :icon="direction.icon" width="12" />{{ direction.label }}
-          </div>
-          <div class="truncate text-sm font-medium">
-            {{ formatBytesPerSecond(direction.speed) }}
-          </div>
-          <div class="mt-0.5 text-[11px] text-muted-foreground">
-            累计 {{ formatBytes(direction.total) }}
+      <div v-if="props.node.online" class="mt-auto flex flex-col gap-2.5 border-t border-foreground/[0.07]" :class="isCompact ? 'pt-3' : 'pt-3.5'">
+        <div class="grid grid-cols-2 gap-x-5">
+          <div v-for="direction in network" :key="direction.label" class="min-w-0">
+            <div class="flex items-baseline justify-between gap-1">
+              <span class="flex items-center gap-1 self-center text-xs text-muted-foreground"><Icon :icon="direction.icon" width="12" />{{ direction.label }}</span>
+              <span class="truncate text-sm font-semibold tabular-nums">{{ formatBytesPerSecond(direction.speed) }}</span>
+            </div>
+            <div class="mt-1 text-[11px] text-muted-foreground">
+              累计 {{ formatBytes(direction.total) }}
+            </div>
           </div>
         </div>
+        <div v-if="appStore.showNodeConnections || appStore.showNodeUptime" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+          <span v-if="appStore.showNodeUptime" class="flex items-center gap-1" title="系统运行时间">
+            <Icon icon="tabler:clock-hour-4" width="12" />{{ formatUptime(props.node.uptime ?? 0) }}
+          </span>
+          <span v-if="appStore.showNodeConnections" title="当前连接数">TCP {{ (props.node.connections ?? 0).toLocaleString() }} · UDP {{ (props.node.connections_udp ?? 0).toLocaleString() }}</span>
+        </div>
       </div>
-      <div v-if="props.node.online && (appStore.showNodeConnections || appStore.showNodeUptime)" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        <span v-if="appStore.showNodeUptime" class="flex items-center gap-1" title="系统运行时间">
-          <Icon icon="tabler:clock-hour-4" width="12" />{{ formatUptime(props.node.uptime ?? 0) }}
-        </span>
-        <span v-if="appStore.showNodeConnections" title="当前连接数">TCP {{ (props.node.connections ?? 0).toLocaleString() }} · UDP {{ (props.node.connections_udp ?? 0).toLocaleString() }}</span>
-      </div>
-      <div v-if="priceTags.length || customTags.length" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3 text-[11px] text-muted-foreground">
+      <div v-if="priceTags.length || customTags.length" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-foreground/[0.07] pt-3 text-[11px] text-muted-foreground">
         <span v-for="(tag, index) in priceTags" :key="index" :class="tag.tone === 'danger' ? 'text-destructive font-medium' : tag.tone === 'warn' ? 'text-amber-700 dark:text-amber-400' : ''">{{ tag.text }}</span>
         <button v-for="tag in customTags" :key="tag" type="button" class="rounded bg-muted px-1.5 py-0.5 hover:text-primary focus-visible:outline-2" :title="`筛选标签：${tag}`" @click.stop="filterByTag(tag)">
           {{ tag }}

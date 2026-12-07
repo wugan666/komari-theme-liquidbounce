@@ -59,12 +59,13 @@ function tone(reading: CarrierReading) {
       <button
         type="button" data-carrier-latency :data-node="uuid"
         :aria-label="`查看${ping.selectedRegion || ''}三网延迟和各地对比`"
-        class="w-full min-w-0 rounded-xl border border-primary/10 bg-gradient-to-br from-muted/50 to-card/80 text-left hover:border-primary/25 focus-visible:outline-2 focus-visible:outline-emerald-500"
-        :class="compact ? 'px-1 py-1' : 'p-2.5'"
+        class="w-full min-w-0 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
+        :class="compact ? 'rounded-xl border border-primary/10 bg-gradient-to-br from-muted/50 to-card/80 px-1 py-1 hover:border-primary/25' : 'p-2.5 transition-colors hover:bg-foreground/[0.03]'"
+        :title="!compact && graphReady ? `曲线：近 30 分钟，刻度 0–${ceiling} ms；均值与丢包：近 5 分钟` : undefined"
         @click.stop @keydown.stop
       >
         <span v-if="!compact" class="mb-1.5 flex items-center justify-between gap-1 text-[11px] text-muted-foreground">
-          <span>{{ ping.selectedRegion || '测点' }}三网</span>
+          <span>三网延迟 · {{ ping.selectedRegion || '测点' }}</span>
           <span class="inline-flex items-center gap-0.5">各地对比 <Icon icon="tabler:chevron-down" width="12" /></span>
         </span>
         <span class="grid grid-cols-3 gap-2">
@@ -78,10 +79,7 @@ function tone(reading: CarrierReading) {
             <span v-if="!compact" class="text-[10px] text-muted-foreground tabular-nums" title="近 5 分钟已收到的探测结果中的丢包率；未收到样本的时段不计入丢包率。">{{ lossLabel(carrier) }}</span>
           </span>
         </span>
-        <span v-if="!compact" class="mt-2 flex justify-between gap-1 text-[9px] text-muted-foreground">
-          <template v-if="graphReady"><span>30 分钟趋势 · 0–{{ ceiling }} ms</span><span>均值 / 丢包：近 5 分钟</span></template>
-          <span v-else-if="online && ping.enabled">{{ ping.historyError ? '趋势更新失败，稍后重试' : ping.loading ? '正在加载趋势…' : '' }}</span>
-        </span>
+        <span v-if="!compact && online && ping.enabled && !graphReady && (ping.historyError || ping.loading)" class="mt-1.5 block text-[10px] text-muted-foreground">{{ ping.historyError ? '趋势更新失败，稍后重试' : '正在加载趋势…' }}</span>
       </button>
     </PopoverTrigger>
     <PopoverPortal>

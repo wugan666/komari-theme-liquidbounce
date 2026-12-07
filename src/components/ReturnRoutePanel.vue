@@ -8,7 +8,7 @@ import { CardX } from '@/components/ui/card-x'
 import { useAppStore } from '@/stores/app'
 import { useReturnRoutesStore } from '@/stores/returnRoutes'
 import { formatDateTime } from '@/utils/helper'
-import { carrierNames, cityName, collectReturnRoute, readReturnRoute, routeCities, routeFailure, routeRequestError, routeTone } from '@/utils/returnRoute'
+import { carrierNames, cityName, collectReturnRoute, readReturnRoute, routeCities, routeFailure, routeRequestError, routeTextTone } from '@/utils/returnRoute'
 
 const props = defineProps<{ uuid: string, online: boolean }>()
 const app = useAppStore()
@@ -103,18 +103,18 @@ onScopeDispose(() => {
 
 <template>
   <section aria-label="三网回程线路">
-    <CardX class="glass-surface rounded-xl border border-border" content-class="!p-4 sm:!p-5">
+    <CardX :bordered="false" class="glass-surface rounded-2xl border border-white/70 dark:border-white/10" content-class="!p-4 sm:!p-5">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 class="flex items-center gap-2 text-sm font-semibold sm:text-base">
-            <Icon icon="lucide:route" width="18" class="text-primary" />三网回程线路
+          <h2 class="text-sm font-semibold">
+            三网回程线路
           </h2>
           <p class="mt-1 text-xs text-muted-foreground">
             从此 VPS 出发，观察到国内电信、联通、移动的 IPv4 路径。
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <select v-model="city" aria-label="回程目标城市" :disabled="starting" class="h-8 rounded-md border border-input bg-background px-2 text-xs">
+          <select v-model="city" aria-label="回程目标城市" :disabled="starting" class="h-8 rounded-lg border border-input bg-background/60 px-2 text-xs">
             <option v-for="item in routeCities" :key="item.id" :value="item.id">
               {{ item.name }}三网
             </option>
@@ -146,7 +146,7 @@ onScopeDispose(() => {
             <span v-if="stale" class="ml-1 text-amber-600 dark:text-amber-400">· 已超过 7 天</span>
             <span v-if="!online" class="ml-1">· 节点离线</span>
           </span>
-          <select v-model="selected" aria-label="回程历史记录" class="max-w-full rounded-md border border-input bg-background px-2 py-1 text-xs" @change="load()">
+          <select v-model="selected" aria-label="回程历史记录" class="h-8 max-w-full rounded-lg border border-input bg-background/60 px-2 text-xs" @change="load()">
             <option value="">
               最近有效结果
             </option>
@@ -156,14 +156,14 @@ onScopeDispose(() => {
           </select>
         </div>
         <div class="grid items-start gap-3 lg:grid-cols-3">
-          <details v-for="route in detail.snapshot.routes" :key="`${detail.snapshot.id}-${route.carrier}`" class="min-w-0 overflow-hidden rounded-xl border border-border bg-background/35">
+          <details v-for="route in detail.snapshot.routes" :key="`${detail.snapshot.id}-${route.carrier}`" class="min-w-0 overflow-hidden rounded-xl border border-foreground/[0.07] bg-background/40">
             <summary class="cursor-pointer list-none space-y-3 p-4 focus-visible:outline-2 focus-visible:outline-primary">
               <div class="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{{ carrierNames[route.carrier] }} · {{ cityName(city) }}</span>
+                <span>{{ carrierNames[route.carrier] }}</span>
                 <span>{{ route.reached ? '到达目标' : '部分路径' }}</span>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="rounded-md border px-2 py-1 text-sm font-medium" :class="routeTone(route)">
+              <div class="flex flex-wrap items-baseline gap-2">
+                <span class="text-lg font-semibold leading-tight" :class="route.classification.confidence === 'inconclusive' ? 'text-muted-foreground' : routeTextTone(route)">
                   {{ route.classification.label }}
                 </span>
                 <span v-if="route.classification.grade" class="text-[11px] text-muted-foreground">{{ route.classification.grade }}</span>
@@ -179,7 +179,7 @@ onScopeDispose(() => {
                 <span class="ml-auto tabular-nums">{{ route.hops?.filter(hop => hop.ip).length ?? 0 }} 个响应</span>
               </div>
             </summary>
-            <div class="border-t border-border/60 p-3">
+            <div class="border-t border-foreground/[0.07] p-4 pt-3">
               <p class="mb-2 break-all text-[11px] text-muted-foreground">
                 此 VPS → {{ route.target }}
               </p>

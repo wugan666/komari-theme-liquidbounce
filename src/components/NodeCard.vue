@@ -8,7 +8,6 @@ import { CardX } from '@/components/ui/card-x'
 import { ProgressThin } from '@/components/ui/progress-thin'
 import { useAppStore } from '@/stores/app'
 import { useNodesStore } from '@/stores/nodes'
-import { useReturnRoutesStore } from '@/stores/returnRoutes'
 import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatRelativeTime, formatUptimeWithFormat, getStatus } from '@/utils/helper'
 import { nodeTrafficUsed } from '@/utils/nodeHealth'
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
@@ -21,8 +20,6 @@ const emit = defineEmits<{ click: [] }>()
 
 const appStore = useAppStore()
 const nodesStore = useNodesStore()
-const routesStore = useReturnRoutesStore()
-const hasRoute = computed(() => appStore.showReturnRoute && Boolean(routesStore.summaries[props.node.uuid]))
 
 const formatBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals)
 const formatBytesPerSecond = (bytes: number) => formatBytesPerSecondWithConfig(bytes, appStore.byteDecimals)
@@ -130,9 +127,9 @@ const network = computed(() => [
       </div>
       <template v-if="props.node.online || !appStore.compactOfflineNodes">
         <!-- 三网延迟与回程合成一个面板，回程线路与上方的电信/联通/移动同列对齐 -->
-        <div v-if="appStore.showCarrierLatency || hasRoute" class="overflow-hidden rounded-xl border border-foreground/[0.07] bg-background/40">
+        <div v-if="appStore.showCarrierLatency || appStore.showReturnRoute" class="overflow-hidden rounded-xl border border-foreground/[0.07] bg-background/40">
           <CarrierLatency v-if="appStore.showCarrierLatency" :uuid="props.node.uuid" :online="props.node.online" />
-          <ReturnRouteBadges v-if="hasRoute" :uuid="props.node.uuid" :embedded="appStore.showCarrierLatency" />
+          <ReturnRouteBadges v-if="appStore.showReturnRoute" :uuid="props.node.uuid" :embedded="appStore.showCarrierLatency" />
         </div>
       </template>
       <div v-if="props.node.online" class="mt-auto flex flex-col gap-2.5 border-t border-foreground/[0.07]" :class="isCompact ? 'pt-3' : 'pt-3.5'">

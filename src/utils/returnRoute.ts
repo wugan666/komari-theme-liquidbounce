@@ -68,17 +68,7 @@ export function cityName(city: string) {
   return routeCities.find(value => value.id === city)?.name ?? city
 }
 
-export function routeTone(route: ReturnRoute) {
-  if (route.classification.confidence === 'inconclusive')
-    return 'bg-muted/70 text-muted-foreground border-border'
-  if (route.classification.confidence === 'mixed')
-    return 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20'
-  if (route.classification.grade === '精品')
-    return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'
-  return 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20'
-}
-
-// 卡片内的纯文字色调：精品绿色、混合琥珀色、普通线路用正文色
+// 线路名的文字色调：精品绿色、混合琥珀色、普通线路用正文色
 export function routeTextTone(route: ReturnRoute) {
   if (route.classification.confidence === 'mixed')
     return 'text-amber-600 dark:text-amber-400'

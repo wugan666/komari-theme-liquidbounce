@@ -984,8 +984,11 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-4">
     <!-- 时间选择器 -->
-    <Tabs v-model="selectedView" class="w-full items-center">
-      <TabsList class="h-8 glass-surface pointer-events-auto rounded-lg border border-border shadow-sm">
+    <Tabs v-model="selectedView" class="mt-2 w-full !flex-row flex-wrap items-center justify-between gap-3">
+      <h2 class="text-base font-semibold">
+        负载监控
+      </h2>
+      <TabsList class="h-8 glass-surface pointer-events-auto rounded-lg border border-white/70 dark:border-white/10">
         <TabsTrigger
           v-for="view in availableViews" :key="view.label" :value="view.label"
           class="h-6.5 text-xs border-none data-[state=active]:text-green-600 shadow-none rounded-sm"
@@ -1011,11 +1014,11 @@ onMounted(() => {
       <!-- 图表网格 -->
       <div v-else class="gap-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
         <!-- CPU 卡片 -->
-        <CardX size="small" class="glass-surface transition-all rounded-lg border border-border shadow-sm">
+        <CardX size="small" :bordered="false" class="glass-surface rounded-2xl border border-white/70 dark:border-white/10" header-class="!px-4 !pt-4 !pb-2" content-class="!p-4 !pt-0">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">CPU</span>
-              <div v-if="latestStatus?.cpu != null" class="text-xs flex gap-0.5 items-baseline">
+              <span class="text-sm font-semibold">CPU</span>
+              <div v-if="latestStatus?.cpu != null" class="text-xs flex gap-0.5 items-baseline text-muted-foreground tabular-nums">
                 <span>{{ latestStatus.cpu.toFixed(1) }}</span>
                 <span>%</span>
               </div>
@@ -1028,11 +1031,11 @@ onMounted(() => {
         </CardX>
 
         <!-- 内存卡片 -->
-        <CardX size="small" class="glass-surface transition-all rounded-lg border border-border shadow-sm">
+        <CardX size="small" :bordered="false" class="glass-surface rounded-2xl border border-white/70 dark:border-white/10" header-class="!px-4 !pt-4 !pb-2" content-class="!p-4 !pt-0">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">内存</span>
-              <div class="text-xs flex gap-1 items-baseline">
+              <span class="text-sm font-semibold">内存</span>
+              <div class="text-xs flex gap-1 items-baseline text-muted-foreground tabular-nums">
                 <template v-if="latestStatus?.ram != null">
                   <span>{{ formatBytesSplit(latestStatus.ram).value }}</span>
                   <span>{{ formatBytesSplit(latestStatus.ram).unit }}</span>
@@ -1054,11 +1057,11 @@ onMounted(() => {
         </CardX>
 
         <!-- 磁盘卡片 -->
-        <CardX size="small" class="glass-surface transition-all rounded-lg border border-border shadow-sm">
+        <CardX size="small" :bordered="false" class="glass-surface rounded-2xl border border-white/70 dark:border-white/10" header-class="!px-4 !pt-4 !pb-2" content-class="!p-4 !pt-0">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">磁盘</span>
-              <div class="text-xs flex gap-1 items-baseline">
+              <span class="text-sm font-semibold">磁盘</span>
+              <div class="text-xs flex gap-1 items-baseline text-muted-foreground tabular-nums">
                 <template v-if="latestStatus?.disk != null">
                   <span>{{ formatBytesSplit(latestStatus.disk).value }}</span>
                   <span>{{ formatBytesSplit(latestStatus.disk).unit }}</span>
@@ -1079,11 +1082,11 @@ onMounted(() => {
         </CardX>
 
         <!-- 网络卡片 -->
-        <CardX size="small" class="glass-surface transition-all rounded-lg border border-border shadow-sm">
+        <CardX size="small" :bordered="false" class="glass-surface rounded-2xl border border-white/70 dark:border-white/10" header-class="!px-4 !pt-4 !pb-2" content-class="!p-4 !pt-0">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">网络</span>
-              <div class="text-xs flex gap-2 items-baseline">
+              <span class="text-sm font-semibold">网络</span>
+              <div class="text-xs flex gap-2 items-baseline text-muted-foreground tabular-nums">
                 <span class="flex flex-row items-center justify-center gap-0.5">
                   <Icon icon="tabler:chevron-up" width="12" height="12" />
                   <template v-if="latestStatus?.net_out != null">
@@ -1109,11 +1112,11 @@ onMounted(() => {
         </CardX>
 
         <!-- 连接数卡片 -->
-        <CardX size="small" class="glass-surface transition-all rounded-lg border border-border shadow-sm">
+        <CardX size="small" :bordered="false" class="glass-surface rounded-2xl border border-white/70 dark:border-white/10" header-class="!px-4 !pt-4 !pb-2" content-class="!p-4 !pt-0">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">连接</span>
-              <div class="text-xs flex gap-1 items-baseline">
+              <span class="text-sm font-semibold">连接</span>
+              <div class="text-xs flex gap-1 items-baseline text-muted-foreground tabular-nums">
                 <span>TCP: {{ latestStatus?.connections ?? '-' }}</span>
                 <span>·</span>
                 <span>UDP: {{ latestStatus?.connections_udp ?? '-' }}</span>
@@ -1126,11 +1129,11 @@ onMounted(() => {
         </CardX>
 
         <!-- 进程卡片 -->
-        <CardX size="small" class="glass-surface transition-all rounded-lg border border-border shadow-sm">
+        <CardX size="small" :bordered="false" class="glass-surface rounded-2xl border border-white/70 dark:border-white/10" header-class="!px-4 !pt-4 !pb-2" content-class="!p-4 !pt-0">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">进程</span>
-              <span class="text-xs">
+              <span class="text-sm font-semibold">进程</span>
+              <span class="text-xs text-muted-foreground tabular-nums">
                 {{ latestStatus?.process ?? '-' }}
               </span>
             </div>

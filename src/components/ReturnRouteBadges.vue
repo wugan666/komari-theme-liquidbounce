@@ -16,6 +16,8 @@ const order: RouteCarrier[] = ['CT', 'CU', 'CM']
 const cells = computed(() => order.map((carrier) => {
   const route = snapshot.value?.routes.find(value => value.carrier === carrier)
   const known = route && route.classification.confidence !== 'inconclusive'
+  if (!snapshot.value)
+    return { carrier, name: carrierNames[carrier], label: '—', tone: 'text-muted-foreground/50 font-normal', title: '尚未采集回程线路' }
   return {
     carrier,
     name: carrierNames[carrier],
@@ -27,10 +29,11 @@ const cells = computed(() => order.map((carrier) => {
 </script>
 
 <template>
-  <div v-if="snapshot" class="p-2.5" :class="embedded ? 'border-t border-foreground/[0.07]' : ''">
+  <div class="p-2.5" :class="embedded ? 'border-t border-foreground/[0.07]' : ''">
     <div class="mb-1.5 flex items-center justify-between gap-1 text-[11px] text-muted-foreground">
-      <span>三网回程 · {{ cityName(snapshot.city) }}</span>
-      <span :title="`采集于 ${formatDateTime(snapshot.measured_at)}`">{{ stale ? '超过 7 天' : '' }}</span>
+      <span>三网回程{{ snapshot ? ` · ${cityName(snapshot.city)}` : '' }}</span>
+      <span v-if="snapshot" :title="`采集于 ${formatDateTime(snapshot.measured_at)}`">{{ stale ? '超过 7 天' : '' }}</span>
+      <span v-else>未采集</span>
     </div>
     <div class="grid grid-cols-3 gap-2">
       <span v-for="cell in cells" :key="cell.carrier" class="flex min-w-0 flex-col gap-0.5" :title="cell.title">

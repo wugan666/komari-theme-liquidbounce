@@ -3,14 +3,15 @@ import type { CurrencyCode } from '@/utils/financeHelper'
 import { Icon } from '@iconify/vue'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CardX } from '@/components/ui/card-x'
 import { Empty } from '@/components/ui/empty'
+import { ProgressThin } from '@/components/ui/progress-thin'
 import { useAppStore } from '@/stores/app'
 import { useNodesStore } from '@/stores/nodes'
 import * as financeHelper from '@/utils/financeHelper'
-import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatRelativeTime, formatUptimeWithFormat } from '@/utils/helper'
+import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatRelativeTime, formatUptimeWithFormat, getStatus } from '@/utils/helper'
+import { nodeTrafficUsed } from '@/utils/nodeHealth'
 import { applyOfflineLast, applyPinnedFirst } from '@/utils/nodeSortHelper'
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
 import { getRegionCode, getRegionDisplayName } from '@/utils/regionHelper'
@@ -77,15 +78,15 @@ watch(() => route.params.id, () => {
 
 interface InfoItem {
   label: string
-  value: string | undefined
-  icon?: string
+  value: string
+  wide?: boolean
+  os?: boolean
 }
 
 interface MetricCard {
   label: string
   value: string
   unit?: string
-  icon: string
   valueClass?: string
 }
 
@@ -191,95 +192,78 @@ const metricCards = computed<MetricCard[]>(() => {
       label: '节点价格',
       value: nodePrice.value,
       unit: nodePrice.unit,
-      icon: 'tabler:cash',
     },
     {
       label: '月均支出',
       value: monthlyAverageCost.value,
       unit: monthlyAverageCost.unit,
-      icon: 'tabler:receipt-2',
     },
     {
       label: '剩余时间',
       value: remainingTime.value,
       unit: remainingTime.unit,
-      icon: 'tabler:calendar-dollar',
       valueClass: remainingTimeValueClass.value,
     },
     {
       label: '剩余价值',
       value: remainingValue.value,
       unit: remainingValue.unit,
-      icon: 'tabler:coins',
     },
   ]
 })
 
-const hardwareInfo = computed<InfoItem[]>(() => [
-  { label: 'CPU', value: data.value ? `${data.value.cpu_name} (x${data.value.cpu_cores})` : '-', icon: 'icon-park-outline:cpu' },
-  { label: '架构', value: data.value?.arch ?? '-', icon: 'icon-park-outline:application-two' },
-  { label: '虚拟化', value: data.value?.virtualization ?? '-', icon: 'icon-park-outline:server' },
-  { label: 'GPU', value: data.value?.gpu_name || '-', icon: 'icon-park-outline:video-one' },
+const isUnset = (value?: string) => !value || value === 'None' || value === 'none'
+
+// 配置信息：一张卡片内的 4 列定义网格，CPU 与最后上报各占两列
+const specs = computed<InfoItem[]>(() => [
+  { label: 'CPU', value: data.value ? `${data.value.cpu_name} × ${data.value.cpu_cores}` : '-', wide: true },
+  { label: '架构', value: data.value?.arch || '-' },
+  { label: '虚拟化', value: data.value?.virtualization || '-' },
+  { label: '操作系统', value: data.value?.os || '-', os: true },
+  { label: '内核版本', value: data.value?.kernel_version || '-' },
+  { label: '内存', value: formatBytes(data.value?.mem_total ?? 0) },
+  { label: '内存交换', value: formatBytes(data.value?.swap_total ?? 0) },
+  { label: '硬盘', value: formatBytes(data.value?.disk_total ?? 0) },
+  { label: 'GPU', value: isUnset(data.value?.gpu_name) ? '无' : data.value!.gpu_name! },
+  { label: data.value?.online ? '最后上报' : '最后在线', value: `${formatDateTime(data.value?.time)} · ${formatRelativeTime(data.value?.time, nodesStore.now)}`, wide: true },
 ])
 
-const systemInfo = computed<InfoItem[]>(() => [
-  { label: '操作系统', value: data.value?.os ?? '-', icon: 'icon-park-outline:computer' },
-  { label: '内核版本', value: data.value?.kernel_version ?? '-', icon: 'icon-park-outline:code' },
-  { label: '运行时间', value: formatUptime(data.value?.uptime ?? 0), icon: 'icon-park-outline:timer' },
-  { label: data.value?.online ? '最后上报' : '最后在线', value: `${formatDateTime(data.value?.time)} · ${formatRelativeTime(data.value?.time, nodesStore.now)}`, icon: 'icon-park-outline:time' },
-])
+const percent = (used?: number, total?: number) => (used ?? 0) / (total || 1) * 100
+const trafficUsed = computed(() => data.value ? nodeTrafficUsed(data.value) : 0)
+const trafficPercentage = computed(() => (data.value?.traffic_limit ?? 0) > 0 ? Math.min(trafficUsed.value / data.value!.traffic_limit * 100, 100) : 0)
 
-const storageInfo = computed<InfoItem[]>(() => [
-  { label: '内存', value: formatBytes(data.value?.mem_total ?? 0), icon: 'icon-park-outline:memory' },
-  { label: '内存交换', value: formatBytes(data.value?.swap_total ?? 0), icon: 'icon-park-outline:switch' },
-  { label: '硬盘', value: formatBytes(data.value?.disk_total ?? 0), icon: 'icon-park-outline:hard-disk' },
-])
-
-const trafficUsed = computed(() => {
+// 实时用量：与首页节点卡片同一套「标签 / 数值 / 细进度条 / 明细」
+const usage = computed(() => {
   const node = data.value
   if (!node)
-    return 0
-
-  const { net_total_up = 0, net_total_down = 0, traffic_limit_type } = node
-  switch (traffic_limit_type) {
-    case 'up':
-      return net_total_up
-    case 'down':
-      return net_total_down
-    case 'min':
-      return Math.min(net_total_up, net_total_down)
-    case 'max':
-      return Math.max(net_total_up, net_total_down)
-    case 'sum':
-    default:
-      return net_total_up + net_total_down
-  }
+    return []
+  const mem = percent(node.ram, node.mem_total)
+  const disk = percent(node.disk, node.disk_total)
+  return [
+    { label: 'CPU', value: `${(node.cpu ?? 0).toFixed(1)}%`, percentage: node.cpu ?? 0, detail: `负载 ${(node.load ?? 0).toFixed(2)} / ${(node.load5 ?? 0).toFixed(2)} / ${(node.load15 ?? 0).toFixed(2)}` },
+    { label: '内存', value: `${mem.toFixed(1)}%`, percentage: mem, detail: `${formatBytes(node.ram ?? 0)} / ${formatBytes(node.mem_total ?? 0)}` },
+    { label: '硬盘', value: `${disk.toFixed(1)}%`, percentage: disk, detail: `${formatBytes(node.disk ?? 0)} / ${formatBytes(node.disk_total ?? 0)}` },
+    { label: '流量', value: node.traffic_limit > 0 ? `${trafficPercentage.value.toFixed(1)}%` : '不限量', percentage: trafficPercentage.value, detail: `${formatBytes(trafficUsed.value)} / ${node.traffic_limit > 0 ? formatBytes(node.traffic_limit) : '∞'}` },
+  ]
+})
+const live = computed(() => {
+  const node = data.value
+  if (!node)
+    return []
+  return [
+    { label: '上行', icon: 'tabler:arrow-up-right', value: formatBytesPerSecond(node.net_out ?? 0), detail: `累计 ${formatBytes(node.net_total_up ?? 0)}` },
+    { label: '下行', icon: 'tabler:arrow-down-left', value: formatBytesPerSecond(node.net_in ?? 0), detail: `累计 ${formatBytes(node.net_total_down ?? 0)}` },
+    { label: '连接', icon: 'tabler:plug-connected', value: (node.connections ?? 0).toLocaleString(), detail: `TCP · UDP ${(node.connections_udp ?? 0).toLocaleString()}` },
+    { label: '运行', icon: 'tabler:clock-hour-4', value: formatUptime(node.uptime ?? 0), detail: `${node.process ?? 0} 个进程` },
+  ]
 })
 
-const hasTrafficLimit = computed(() => (data.value?.traffic_limit ?? 0) > 0)
-
-const trafficUsedPercentage = computed(() => {
-  const trafficLimit = data.value?.traffic_limit ?? 0
-  if (trafficLimit <= 0)
-    return 0
-
-  return Math.min((trafficUsed.value / trafficLimit) * 100, 100)
-})
-
-const trafficUsageText = computed(() => {
-  if (!hasTrafficLimit.value)
-    return '无限流量'
-
-  return `${formatBytes(trafficUsed.value)} / ${formatBytes(data.value?.traffic_limit ?? 0)}`
-})
-
-const trafficProgressStyle = computed(() => ({
-  width: `${trafficUsedPercentage.value}%`,
-}))
+// 没填价格也没填到期时间的节点不显示费用栏
+const hasBilling = computed(() => Boolean(data.value && (Number(data.value.price) !== 0 || data.value.expired_at)))
 </script>
 
 <template>
-  <div class="instance-detail space-y-4">
+  <div class="instance-detail space-y-4 py-6">
     <div v-if="!data" class="p-4">
       <CardX>
         <Empty description="节点不存在或已被删除">
@@ -293,173 +277,106 @@ const trafficProgressStyle = computed(() => ({
     </div>
 
     <template v-else>
-      <div class="px-4 flex gap-4 items-center">
-        <Button variant="ghost" size="icon-sm" class="bg-background/50 hover:bg-background" @click="router.push('/')">
-          <Icon icon="tabler:arrow-left" :width="16" :height="16" />
-        </Button>
-        <div class="text-lg font-bold flex gap-2 items-center">
-          <img
-            :src="`/images/flags/${getRegionCode(data.region)}.svg`" :alt="getRegionDisplayName(data.region)"
-            class="size-6"
-          >
-          <span>{{ data.name }}</span>
-        </div>
-        <Badge :variant="data.online ? 'default' : 'destructive'" class="text-xs !rounded">
-          {{ data.online ? '在线' : '离线' }}
-        </Badge>
-        <div class="ml-auto flex items-center gap-1">
-          <span v-if="currentIndex > -1" class="text-xs text-muted-foreground mr-1">
-            {{ currentIndex + 1 }} / {{ orderedNodes.length }}
-          </span>
-          <Button
-            variant="ghost" size="icon-sm" class="bg-background/50 hover:bg-background"
-            :disabled="!prevNode" :title="prevNode ? `上一台：${prevNode.name}（←）` : '已是第一台'"
-            @click="switchNode(prevNode)"
-          >
-            <Icon icon="tabler:chevron-left" :width="16" :height="16" />
-          </Button>
-          <Button
-            variant="ghost" size="icon-sm" class="bg-background/50 hover:bg-background"
-            :disabled="!nextNode" :title="nextNode ? `下一台：${nextNode.name}（→）` : '已是最后一台'"
-            @click="switchNode(nextNode)"
-          >
-            <Icon icon="tabler:chevron-right" :width="16" :height="16" />
-          </Button>
-        </div>
-      </div>
-
-      <div class="px-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <CardX
-          v-for="item in metricCards" :key="item.label" hoverable size="small"
-          class="group h-full glass-surface transition-all rounded-lg border border-border shadow-sm"
-          content-class="h-full !p-3"
-        >
-          <div class="flex h-full min-h-10 md:min-h-18 flex-col justify-between gap-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-medium tracking-wider text-muted-foreground">{{ item.label }}</span>
-              <Icon
-                :icon="item.icon" :width="20" :height="20"
-                class="text-slate-500/25 transition-colors group-hover:text-slate-500"
-              />
-            </div>
-            <div class="min-w-0 space-y-1">
-              <div
-                class="flex min-w-0 items-baseline gap-1 truncate font-semibold leading-none"
-                :class="item.valueClass"
-              >
-                <span class="truncate text-base sm:text-2xl">{{ item.value }}</span>
-                <span v-if="item.unit" class="shrink-0 text-[11px] font-medium text-muted-foreground sm:text-xs">
-                  {{ item.unit }}
+      <div class="px-4">
+        <section class="glass-surface rounded-2xl border border-white/70 dark:border-white/10 p-4 sm:p-5">
+          <div class="flex items-center gap-3">
+            <Button variant="ghost" size="icon-sm" aria-label="返回首页" class="shrink-0 bg-background/50 hover:bg-background" @click="router.push('/')">
+              <Icon icon="tabler:arrow-left" :width="16" :height="16" />
+            </Button>
+            <img :src="`/images/flags/${getRegionCode(data.region)}.svg`" :alt="getRegionDisplayName(data.region)" class="size-6 shrink-0">
+            <div class="min-w-0">
+              <h1 class="flex items-center gap-2.5 text-lg font-semibold leading-tight">
+                <span class="truncate">{{ data.name }}</span>
+                <span class="inline-flex shrink-0 items-center gap-1.5 text-xs font-normal" :class="data.online ? 'text-primary' : 'text-destructive'">
+                  <span class="size-1.5 rounded-full bg-current" />{{ data.online ? '在线' : '离线' }}
                 </span>
-              </div>
+              </h1>
+              <p class="mt-1 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                <img :src="getOSImage(data.os)" :alt="getOSName(data.os)" class="size-3.5 shrink-0">
+                {{ getOSName(data.os) }} · {{ data.cpu_cores }} 核 · {{ formatBytes(data.mem_total ?? 0) }} 内存 · {{ data.arch }}
+              </p>
             </div>
-          </div>
-        </CardX>
-      </div>
-
-      <div class="px-4 gap-4 grid grid-cols-1 lg:grid-cols-2">
-        <CardX
-          title="硬件信息" size="small"
-          class="group h-full glass-surface transition-all rounded-lg border border-border shadow-sm"
-        >
-          <div class="gap-3 grid grid-cols-3">
-            <div
-              v-for="(item, index) in hardwareInfo" :key="item.label"
-              class="min-w-0 flex flex-col gap-1 rounded-sm bg-slate-500/5 p-2" :class="!index && 'col-span-3'"
-            >
-              <div class="flex gap-1 items-center text-muted-foreground">
-                <Icon v-if="item.icon" :icon="item.icon" :width="14" :height="14" />
-                <span class="text-xs sm:text-sm">{{ item.label }}</span>
-              </div>
-              <span class="text-xs sm:text-sm break-all">{{ item.value }}</span>
-            </div>
-          </div>
-        </CardX>
-
-        <CardX
-          title="系统信息" size="small"
-          class="group h-full glass-surface transition-all rounded-lg border border-border shadow-sm"
-        >
-          <div class="gap-3 grid grid-cols-1 sm:grid-cols-2">
-            <div
-              v-for="item in systemInfo" :key="item.label"
-              class="min-w-0 flex flex-col gap-1 rounded-sm bg-slate-500/5 p-2"
-            >
-              <div class="flex gap-1 items-center text-muted-foreground">
-                <Icon v-if="item.icon" :icon="item.icon" :width="14" :height="14" />
-                <span class="text-xs sm:text-sm">{{ item.label }}</span>
-              </div>
-              <div class="flex min-w-0 gap-2 items-center">
-                <img
-                  v-if="item.label === '操作系统'" :src="getOSImage(data.os)" :alt="getOSName(data.os)"
-                  class="size-5 shrink-0"
-                >
-                <span class="text-xs sm:text-sm break-all">
-                  {{ item.value }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </CardX>
-
-        <CardX
-          title="存储信息" size="small"
-          class="group h-full glass-surface transition-all rounded-lg border border-border shadow-sm"
-        >
-          <div class="gap-3 grid grid-cols-3">
-            <div
-              v-for="item in storageInfo" :key="item.label"
-              class="min-w-0 flex flex-col gap-1 rounded-sm bg-slate-500/5 p-2"
-            >
-              <div class="flex gap-1 items-center text-muted-foreground">
-                <Icon v-if="item.icon" :icon="item.icon" :width="14" :height="14" />
-                <span class="text-xs sm:text-sm">{{ item.label }}</span>
-              </div>
-              <span class="text-xs sm:text-sm break-all">{{ item.value }}</span>
-            </div>
-          </div>
-        </CardX>
-
-        <CardX
-          title="网络信息" size="small"
-          class="group h-full glass-surface transition-all rounded-lg border border-border shadow-sm"
-          content-class="pt-0"
-        >
-          <div class="gap-3 grid grid-cols-2">
-            <div class="relative min-w-0 overflow-hidden rounded-sm bg-slate-500/5 p-2">
-              <div
-                v-if="hasTrafficLimit"
-                class="absolute inset-y-0 left-0 rounded-sm bg-primary/10 pointer-events-none transition-[width] duration-300 ease-out"
-                :style="trafficProgressStyle"
-              />
-              <div class="relative flex flex-col gap-1.5">
-                <div class="flex gap-1 items-center text-muted-foreground">
-                  <Icon icon="icon-park-outline:transfer-data" :width="14" :height="14" />
-                  <span class="text-xs sm:text-sm">总流量</span>
-                  <div class="flex-1" />
-                  <span class="hidden sm:block text-[11px] font-medium text-foreground/70">{{
-                    formatBytes(data?.net_total_up ?? 0) }} / {{ formatBytes(data?.net_total_down ?? 0) }}</span>
-                </div>
-                <span class="text-xs sm:text-sm break-all">
-                  {{ trafficUsageText }}
-                </span>
-              </div>
-            </div>
-            <div class="min-w-0 flex flex-col gap-1 rounded-sm bg-slate-500/5 p-2">
-              <div class="flex gap-1 items-center text-muted-foreground">
-                <Icon icon="icon-park-outline:dashboard-one" :width="14" :height="14" />
-                <span class="text-xs sm:text-sm">网络速率</span>
-              </div>
-              <span class="text-xs sm:text-sm break-all flex flex-row flex-wrap items-center gap-1">
-                <Icon icon="tabler:chevron-up" width="12" height="12" />
-                {{ formatBytesPerSecond(data?.net_out ?? 0) }}
-                <span class="px-0.5" />
-                <Icon icon="tabler:chevron-down" width="12" height="12" />
-                {{ formatBytesPerSecond(data?.net_in ?? 0) }}
+            <div class="ml-auto flex shrink-0 items-center gap-1">
+              <span v-if="currentIndex > -1" class="mr-1 hidden text-xs tabular-nums text-muted-foreground sm:inline">
+                {{ currentIndex + 1 }} / {{ orderedNodes.length }}
               </span>
+              <Button
+                variant="ghost" size="icon-sm" class="bg-background/50 hover:bg-background"
+                :disabled="!prevNode" :title="prevNode ? `上一台：${prevNode.name}（←）` : '已是第一台'"
+                @click="switchNode(prevNode)"
+              >
+                <Icon icon="tabler:chevron-left" :width="16" :height="16" />
+              </Button>
+              <Button
+                variant="ghost" size="icon-sm" class="bg-background/50 hover:bg-background"
+                :disabled="!nextNode" :title="nextNode ? `下一台：${nextNode.name}（→）` : '已是最后一台'"
+                @click="switchNode(nextNode)"
+              >
+                <Icon icon="tabler:chevron-right" :width="16" :height="16" />
+              </Button>
             </div>
           </div>
-        </CardX>
+
+          <template v-if="data.online">
+            <div class="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+              <div v-for="item in usage" :key="item.label" class="flex min-w-0 flex-col gap-1.5">
+                <div class="flex items-baseline justify-between gap-1">
+                  <span class="text-xs text-muted-foreground">{{ item.label }}</span>
+                  <span class="text-base font-semibold tabular-nums">{{ item.value }}</span>
+                </div>
+                <ProgressThin :percentage="item.percentage" :status="getStatus(item.percentage)" :height="4" />
+                <div class="truncate text-[11px] text-muted-foreground" :title="item.detail">
+                  {{ item.detail }}
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-foreground/[0.07] pt-4 lg:grid-cols-4">
+              <div v-for="item in live" :key="item.label" class="min-w-0">
+                <div class="flex items-baseline justify-between gap-1">
+                  <span class="flex items-center gap-1 self-center text-xs text-muted-foreground"><Icon :icon="item.icon" width="12" />{{ item.label }}</span>
+                  <span class="truncate text-base font-semibold tabular-nums">{{ item.value }}</span>
+                </div>
+                <div class="mt-1 truncate text-[11px] text-muted-foreground">
+                  {{ item.detail }}
+                </div>
+              </div>
+            </div>
+          </template>
+          <div v-else class="mt-5 rounded-xl bg-muted/50 px-4 py-5 text-center text-sm">
+            最后在线 · {{ formatRelativeTime(data.time, nodesStore.now) }}
+            <span class="ml-2 text-xs text-muted-foreground">{{ formatDateTime(data.time) }}</span>
+          </div>
+        </section>
+      </div>
+
+      <div class="px-4">
+        <section class="glass-surface rounded-2xl border border-white/70 dark:border-white/10 p-4 sm:p-5">
+          <h2 class="text-sm font-semibold">
+            配置信息
+          </h2>
+          <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+            <div v-for="item in specs" :key="item.label" class="min-w-0" :class="item.wide ? 'col-span-2' : ''">
+              <dt class="text-xs text-muted-foreground">
+                {{ item.label }}
+              </dt>
+              <dd class="mt-1 flex min-w-0 items-center gap-1.5 text-sm">
+                <img v-if="item.os" :src="getOSImage(data.os)" alt="" class="size-4 shrink-0">
+                <span class="truncate" :title="item.value">{{ item.value }}</span>
+              </dd>
+            </div>
+          </dl>
+          <dl v-if="hasBilling" class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-foreground/[0.07] pt-4 lg:grid-cols-4">
+            <div v-for="item in metricCards" :key="item.label" class="min-w-0">
+              <dt class="text-xs text-muted-foreground">
+                {{ item.label }}
+              </dt>
+              <dd class="mt-1 flex min-w-0 items-baseline gap-1 text-sm font-medium" :class="item.valueClass">
+                <span class="truncate">{{ item.value }}</span>
+                <span v-if="item.unit" class="shrink-0 text-[11px] font-normal text-muted-foreground">{{ item.unit }}</span>
+              </dd>
+            </div>
+          </dl>
+        </section>
       </div>
 
       <ReturnRoutePanel :key="data.uuid" :uuid="data.uuid" :online="data.online" class="px-4" />

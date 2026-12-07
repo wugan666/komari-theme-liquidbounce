@@ -579,12 +579,46 @@ onBeforeUnmount(() => {
 
 <template>
   <div id="ping-history" class="flex flex-col gap-4">
+    <!-- 时间选择器 -->
+    <Tabs v-model="selectedView" class="mt-2 w-full !flex-row flex-wrap items-center gap-3">
+      <h2 class="text-base font-semibold">
+        延迟监控
+      </h2>
+      <div class="md:flex-1" />
+      <div class="min-w-0 overflow-x-auto rounded-sm pointer-events-auto">
+        <TabsList class="w-max h-8 glass-surface rounded-lg border border-white/70 dark:border-white/10">
+          <TabsTrigger
+            v-for="view in availableViews" :key="view.label" :value="view.label"
+            class="h-6.5 flex-none shrink-0 text-xs border-none data-[state=active]:text-green-600 shadow-none rounded-sm"
+          >
+            {{ view.label }}
+          </TabsTrigger>
+        </TabsList>
+      </div>
+      <div class="flex gap-2 items-center">
+        <Button
+          variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-white/70 dark:border-white/10"
+          :class="selectedTaskIds.length === tasks.length ? 'shadow-[0_0_0_2px] shadow-green-600/10 text-green-600' : ''"
+          @click="showAllTasks"
+        >
+          全选
+        </Button>
+        <Button
+          variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-white/70 dark:border-white/10"
+          :class="!selectedTaskIds.length && 'shadow-[0_0_0_2px] shadow-green-600/10 text-green-600'"
+          @click="hideAllTasks"
+        >
+          全不选
+        </Button>
+      </div>
+    </Tabs>
+
     <div class="flex flex-wrap items-center gap-2 text-xs" data-ping-history-controls>
       <Button variant="outline" size="xs" @click="moveWindow(-1)">
         上一时段
       </Button>
       <label class="flex items-center gap-2">截止时间
-        <input type="datetime-local" :value="displayedEnd" :max="localDateTime(Date.now())" class="min-w-0 rounded border bg-background px-2 py-1" @change="changeHistoryEnd">
+        <input type="datetime-local" :value="displayedEnd" :max="localDateTime(Date.now())" class="h-7 min-w-0 rounded-lg border border-input bg-background/60 px-2" @change="changeHistoryEnd">
       </label>
       <Button variant="outline" size="xs" :disabled="!historyEnd" @click="moveWindow(1)">
         下一时段
@@ -600,37 +634,6 @@ onBeforeUnmount(() => {
     <p v-if="historyRange?.first_sample" class="text-xs text-muted-foreground">
       可用采样：{{ dayjs(historyRange.first_sample).format('YYYY-MM-DD HH:mm') }} 至 {{ dayjs(historyRange.last_sample).format('YYYY-MM-DD HH:mm') }}
     </p>
-    <!-- 时间选择器 -->
-    <Tabs v-model="selectedView" class="w-full items-center">
-      <div class="min-w-0 flex-1 overflow-x-auto rounded-sm pointer-events-auto">
-        <TabsList class="w-max h-8 glass-surface rounded-lg border border-border shadow-sm">
-          <TabsTrigger
-            v-for="view in availableViews" :key="view.label" :value="view.label"
-            class="h-6.5 flex-none shrink-0 text-xs border-none data-[state=active]:text-green-600 shadow-none rounded-sm"
-          >
-            {{ view.label }}
-          </TabsTrigger>
-        </TabsList>
-      </div>
-      <div class="md:flex-1" />
-      <div class="flex gap-2 items-center">
-        <Button
-          variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-border"
-          :class="selectedTaskIds.length === tasks.length ? 'shadow-[0_0_0_2px] shadow-green-600/10 text-green-600' : ''"
-          @click="showAllTasks"
-        >
-          全选
-        </Button>
-        <Button
-          variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-border"
-          :class="!selectedTaskIds.length && 'shadow-[0_0_0_2px] shadow-green-600/10 text-green-600'"
-          @click="hideAllTasks"
-        >
-          全不选
-        </Button>
-      </div>
-    </Tabs>
-
     <!-- 内容区域 -->
     <p v-if="sourceLabel" class="text-xs text-muted-foreground" role="status">
       {{ sourceLabel }}；丢包率仅计已收到的探测结果。短暂缺测连接前后实测点，真实丢包和长时间缺测仍断开。
@@ -651,7 +654,7 @@ onBeforeUnmount(() => {
         >
           <div
             v-for="task in latestValues" :key="task.id"
-            class="p-2 rounded-lg glass-surface hover:bg-accent hover:shadow-[0_0_0_2px] hover:shadow-primary/10 flex gap-3 cursor-pointer select-none transition-all items-center border border-border"
+            class="p-2.5 rounded-xl glass-surface hover:bg-accent flex gap-3 cursor-pointer select-none transition-all items-center border border-white/70 dark:border-white/10"
             :class="[!selectedTaskIds.includes(task.id) && 'opacity-30']"
             :onmouseover="(e: MouseEvent) => ((e.currentTarget as HTMLElement).style.borderColor = task.color)"
             :onmouseout="(e: MouseEvent) => ((e.currentTarget as HTMLElement).style.borderColor = '')"
@@ -739,19 +742,19 @@ onBeforeUnmount(() => {
           <TooltipProvider>
             <div class="flex gap-2 items-center">
               <Button
-                variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-border"
+                variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-white/70 dark:border-white/10"
                 :class="showDelay && 'shadow-[0_0_0_2px] shadow-green-600/10 text-green-600'" @click="showDelay = !showDelay"
               >
                 延迟
               </Button>
               <Button
-                variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-border"
+                variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-white/70 dark:border-white/10"
                 :class="showLoss && 'shadow-[0_0_0_2px] shadow-green-600/10 text-green-600'" @click="showLoss = !showLoss"
               >
                 丢包
               </Button>
               <Button
-                variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-border"
+                variant="ghost" size="xs" class="h-7 rounded-lg glass-surface hover:bg-accent border border-white/70 dark:border-white/10"
                 :class="cutPeak && 'shadow-[0_0_0_2px] shadow-green-600/10 text-green-600'" @click="cutPeak = !cutPeak"
               >
                 平滑峰值
@@ -774,7 +777,7 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- 图表 -->
-        <div class="h-80 glass-surface p-4 rounded-lg border border-border shadow-sm">
+        <div class="h-80 p-4 glass-surface rounded-2xl border border-white/70 dark:border-white/10">
           <VChart :option="pingChartOption" autoresize />
         </div>
       </template>

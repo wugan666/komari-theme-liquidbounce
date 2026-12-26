@@ -188,6 +188,7 @@ interface MetricQueryResponse {
 /** 历史图表需要的 metric key 及其对应的记录字段 */
 const LOAD_METRIC_FIELDS: Record<string, keyof RecordFormat> = {
   'cpu.usage': 'cpu',
+  'cpu.steal': 'cpu_steal',
   'gpu.usage': 'gpu',
   'load.average': 'load',
   'memory.used': 'ram',
@@ -215,6 +216,7 @@ function metricSeriesToRecords(seriesList: MetricSeries[]): RecordFormat[] {
       client: props.uuid,
       time,
       cpu: null,
+      cpu_steal: null,
       gpu: null,
       gpu_usage: null,
       gpu_memory: null,
@@ -275,6 +277,7 @@ function statusToRecordFormat(records: StatusRecord[]): RecordFormat[] {
     client: r.client,
     time: r.time,
     cpu: r.cpu ?? null,
+    cpu_steal: r.cpu_steal ?? null,
     gpu: r.gpu ?? null,
     gpu_usage: null,
     gpu_memory: null,
@@ -492,7 +495,7 @@ const baseYAxisConfig = computed(() => ({
 const cpuChartOption = computed(() => ({
   animation: false,
   // 全局颜色配置（确保 Tooltip 圆点颜色与线条一致）
-  color: [chartColors.primary, chartColors.secondary],
+  color: [chartColors.primary, chartColors.secondary, chartColors.quaternary],
   tooltip: {
     ...baseTooltipConfig.value,
     formatter: (params: unknown) => {
@@ -514,6 +517,9 @@ const cpuChartOption = computed(() => ({
         const colorDot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${item.color};margin-right:8px;flex-shrink:0"></span>`
         if (item.seriesName === 'CPU') {
           html += `<div style="display:flex;align-items:center">${colorDot}<span>CPU</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${item.value?.toFixed(1) ?? '-'}%</span></div>`
+        }
+        else if (item.seriesName === '被抢占') {
+          html += `<div style="display:flex;align-items:center">${colorDot}<span>被抢占</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${item.value?.toFixed(2) ?? '-'}%</span></div>`
         }
         else if (item.seriesName === '负载') {
           html += `<div style="display:flex;align-items:center">${colorDot}<span>系统负载</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${item.value?.toFixed(2) ?? '-'}</span></div>`
@@ -574,6 +580,18 @@ const cpuChartOption = computed(() => ({
       yAxisIndex: 1,
       lineStyle: { width: 1.5, color: chartColors.secondary, cap: 'round' as const },
     },
+    // CPU 时间被宿主机上其他虚拟机占走的比例；旧版 Agent 不上报时不画
+    ...(chartData.value.some(r => r.cpu_steal != null)
+      ? [{
+          name: '被抢占',
+          type: 'line',
+          data: chartData.value.map(r => r.cpu_steal),
+
+          showSymbol: false,
+          yAxisIndex: 0,
+          lineStyle: { width: 1.5, color: chartColors.quaternary, cap: 'round' as const },
+        }]
+      : []),
   ],
 }))
 
@@ -1021,6 +1039,7 @@ onMounted(() => {
               <div v-if="latestStatus?.cpu != null" class="text-xs flex gap-0.5 items-baseline text-muted-foreground tabular-nums">
                 <span>{{ latestStatus.cpu.toFixed(1) }}</span>
                 <span>%</span>
+                <span v-if="latestStatus.cpu_steal != null" class="ml-2">被抢占 {{ latestStatus.cpu_steal.toFixed(1) }}%</span>
               </div>
               <span v-else>-</span>
             </div>

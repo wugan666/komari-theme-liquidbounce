@@ -148,6 +148,8 @@ export interface StatusRecord {
   client: string
   time: string
   cpu: number
+  /** CPU 被宿主机上其他虚拟机占走的百分比，旧版 Agent 不上报 */
+  cpu_steal?: number
   gpu: number
   ram: number
   ram_total: number

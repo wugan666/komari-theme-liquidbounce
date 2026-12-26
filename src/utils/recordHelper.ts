@@ -10,6 +10,7 @@ export interface RecordFormat {
   client: string
   time: string
   cpu: number | null
+  cpu_steal?: number | null
   gpu: number | null
   gpu_usage: number | null
   gpu_memory: number | null
